@@ -7,33 +7,15 @@
  * Use at your own risk.
  */
 
-import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import {
-  CallToolRequestSchema,
-  ListToolsRequestSchema,
-  ListResourcesRequestSchema,
-  ReadResourceRequestSchema,
-} from '@modelcontextprotocol/sdk/types.js';
 import { TimeTreeAuthManager } from './client/auth.js';
 import { TimeTreeAPIClient } from './client/api.js';
-import { registerTools, toolResult } from './tools/index.js';
-import { BRIDGE_APP_HTML, BRIDGE_APP_URI, BRIDGE_APP_MIME } from './ui/calendar-bridge.js';
-import { logger, summarizeToolArguments } from './utils/logger.js';
-import { toolErrorResult } from './utils/mcp-errors.js';
+import { registerTools } from './tools/index.js';
+import { createServer } from './server.js';
+import { logger } from './utils/logger.js';
 import { isToolAllowed } from './utils/tool-access.js';
 import { SERVER_VERSION as VERSION } from './config/config.js';
 import { fetchNewerVersion, formatUpdateNotice } from './utils/update-check.js';
-
-/** Read by clients before the tool list: the workflow the tool descriptions assume. */
-const SERVER_INSTRUCTIONS = [
-  'TimeTree calendar tools (unofficial). Start with list_calendars; every other tool needs its calendar_id.',
-  'Times are Unix milliseconds in inputs and ISO 8601 (UTC) in outputs; pass a time zone such as "Asia/Seoul" when creating events.',
-  'Memos are notes without a schedule: use the memo tools for them and the event tools for events.',
-  'Recurring events: get_events with start_before expands occurrences that share the series uuid. update_event and delete_event change the whole series; update_event_occurrence and delete_event_occurrence change one occurrence or it and the ones after it.',
-  'Writes are visible to everyone in the calendar. Confirm before deleting.',
-  'Never request or display TimeTree passwords, session cookies or CSRF tokens in chat. Configure credentials only in the MCP server environment.',
-].join('\n');
 
 /**
  * Validate required environment variables
@@ -82,22 +64,9 @@ async function main() {
   // Initialize API client
   const apiClient = new TimeTreeAPIClient(authManager);
 
-  // Create MCP server
-  const server = new Server(
-    {
-      name: 'timetree-mcp',
-      version: VERSION,
-    },
-    {
-      capabilities: {
-        tools: {},
-        resources: {},
-      },
-      instructions: SERVER_INSTRUCTIONS,
-    }
-  );
-
   // Register tools; read-only mode is explicit for stdio compatibility.
+  // Stdio remains write-capable for backwards compatibility; remote transports
+  // apply their own restrictive policy (src/remote/).
   const tools = registerTools(apiClient);
   const readOnly = process.env.TIMETREE_READ_ONLY === 'true';
 
@@ -112,85 +81,15 @@ async function main() {
     });
   }
 
-  // MCP Apps is optional. Only attach UI metadata to clients that explicitly
-  // advertise the MCP UI extension. Every tool works without the UI.
-  const supportsBridgeApp = (): boolean => {
-    const caps = server.getClientCapabilities() as
-      | { extensions?: Record<string, { mimeTypes?: string[] }> }
-      | undefined;
-    return caps?.extensions?.['io.modelcontextprotocol/ui']?.mimeTypes?.includes(BRIDGE_APP_MIME) === true;
-  };
-
-  server.setRequestHandler(ListResourcesRequestSchema, async () => ({
-    resources: [{
-      uri: BRIDGE_APP_URI,
-      name: 'TimeTree Calendar Bridge preview',
-      mimeType: BRIDGE_APP_MIME,
-      description: 'Read-only interactive preview of TimeTree export plans',
-    }],
-  }));
-
-  server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
-    if (request.params.uri !== BRIDGE_APP_URI) {
-      throw new Error('Unknown resource URI');
-    }
-    return {
-      contents: [{
-        uri: BRIDGE_APP_URI,
-        mimeType: BRIDGE_APP_MIME,
-        text: BRIDGE_APP_HTML,
-      }],
-    };
-  });
-
-  // Handle list_tools request.
-  server.setRequestHandler(ListToolsRequestSchema, async () => {
-    const withApp = supportsBridgeApp();
-    return {
-      tools: tools.filter((tool) => isToolAllowed(tool.name, readOnly)).map((tool) => ({
-        name: tool.name,
-        description: tool.description,
-        inputSchema: tool.inputSchema,
-        outputSchema: tool.outputSchema,
-        annotations: tool.annotations,
-        ...(withApp && (tool.name === 'preview_calendar_bridge' || tool.name === 'preview_google_calendar_bridge' || tool.name === 'export_calendar_bridge_ics')
-          ? { _meta: { ui: { resourceUri: BRIDGE_APP_URI } } }
-          : {}),
-      })),
-    };
-  });
-
-  // Stdio remains write-capable for backwards compatibility; remote transports must
-  // explicitly opt into a separate restrictive policy before exposing tools.
-  // Handle call_tool request
-  server.setRequestHandler(CallToolRequestSchema, async (request) => {
-    const { name, arguments: args } = request.params;
-
-    logger.info('Tool called', { name, ...summarizeToolArguments(args) });
-
-    const tool = tools.find((t) => t.name === name);
-
-    if (!tool) {
-      logger.error('Unknown tool', { name });
-      throw new Error(`Unknown tool: ${name}`);
-    }
-
-    if (!isToolAllowed(name, readOnly)) {
-      return { isError: true, content: [{ type: 'text' as const, text: 'Tool unavailable in read-only mode.' }] };
-    }
-
-    try {
-      const result = toolResult(tool, await tool.handler(args));
-      if (!updateNotice) {
-        return result;
-      }
+  const server = createServer({
+    tools,
+    isAllowed: (name) => isToolAllowed(name, readOnly),
+    refusedMessage: 'Tool unavailable in read-only mode.',
+    takeNotice: () => {
       const notice = updateNotice;
       updateNotice = null;
-      return { ...result, content: [...result.content, { type: 'text', text: notice }] };
-    } catch (error) {
-      logger.error('Tool execution failed', { name, error });
-      return toolErrorResult(error);
-    }
+      return notice;
+    },
   });
 
   // Start server with stdio transport

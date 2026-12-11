@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Experimental remote MCP server for Cloudflare Workers (`src/remote/worker.ts`, `wrangler.toml`). It serves the TimeTree tools over Streamable HTTP for Claude custom connectors, with OAuth sign-in through GitHub limited to one account (`ALLOWED_GITHUB_LOGIN`). It is read-only unless `TIMETREE_ALLOW_WRITES` is `"true"`, and caches the TimeTree session in KV. Setup is in docs/remote-deployment.md.
+
+### Changed
+- The stdio server and the Worker share one MCP request handler (`src/server.ts`). Stdio behavior is unchanged.
+- HTTP requests use `redirect: 'manual'` instead of `'error'`, which Workers rejects. A redirect still fails the request.
+
+### Fixed
+- `export_calendar_bridge_ics` referred to an undefined variable and failed every call. It also broke the TypeScript build.
+
 ## [0.9.0] - 2026-11-06
 
 ### Fixed

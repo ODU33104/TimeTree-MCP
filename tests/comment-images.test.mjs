@@ -44,7 +44,7 @@ test('image tool resolves an authorized comment, rate limits both reads, and ret
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(url.href, 'https://attachments.timetreeapp.com/calendar/example.png');
     assert.equal(options.credentials, 'omit');
-    assert.equal(options.redirect, 'error');
+    assert.equal(options.redirect, 'manual');
     assert.equal(options.headers, undefined);
     assert.ok(options.signal instanceof AbortSignal);
     return new Response(png, { headers: { 'content-type': 'application/octet-stream' } });

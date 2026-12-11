@@ -165,6 +165,10 @@ Use `connect_google_calendar` to obtain a Google authorization link, then open i
 
 This is **not a remote or ChatGPT mobile OAuth flow**. It does not implement Google event writes, background synchronization or encrypted long-term Google token storage. A running local MCP server is required. Tools remain usable as normal JSON/text in hosts without MCP Apps support.
 
+## Remote connector (Cloudflare Workers, experimental)
+
+To use TimeTree from Claude on the web or a phone, deploy the read-only remote server to your own Cloudflare account and add it as a custom connector. Sign-in is through GitHub and limited to one account. See [docs/remote-deployment.md](docs/remote-deployment.md). TimeTree may refuse sign-ins from Cloudflare; the local server keeps working either way.
+
 ## Offline verification (no GitHub Actions)
 
 Run `npm ci && npm run typecheck && npm test && npm run build` on your own computer. All GitHub Actions workflow files have been removed from this fork to prevent automatic billing on pushes, schedules, or tags.

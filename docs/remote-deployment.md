@@ -1,22 +1,73 @@
-# Remote MCP deployment — security-first design
+# Remote MCP server on Cloudflare Workers
 
 This is an **unofficial TimeTree fork**, not affiliated with TimeTree, Inc. Retain upstream MIT attribution.
 
-## Current state
+The Worker in `src/remote/worker.ts` serves the TimeTree tools over MCP Streamable HTTP, so Claude on the web and on phones can use them as a custom connector. It is for **one person**: one TimeTree account, and one GitHub account allowed to sign in.
 
-The repository's existing entry point is **stdio-only**. The remote security policy module is a foundation, **not a working HTTP MCP server**. Do not advertise iPhone ChatGPT connectivity or deploy a public endpoint yet.
+## How it works
 
-## Mandatory security boundary
+- `/mcp` is the MCP endpoint (stateless, JSON responses). Every request needs an OAuth access token.
+- The Worker is its own OAuth server (`@cloudflare/workers-oauth-provider`). Clients register themselves (dynamic client registration or a client ID metadata document) and sign in through `/authorize`.
+- `/authorize` shows a consent page, then sends you to GitHub. `/callback` checks that the GitHub account is the one in `ALLOWED_GITHUB_LOGIN`. Anyone else gets a 403 and no token.
+- The Worker signs in to TimeTree with `TIMETREE_EMAIL` and `TIMETREE_PASSWORD` from Worker secrets. The session cookie is cached in KV for 6 hours, and the client signs in again when TimeTree rejects it.
+- Read-only by default. Write tools are listed and callable only when `TIMETREE_ALLOW_WRITES` is `"true"`.
+- Not served remotely: `check_connection`, the Calendar Bridge preview and ICS tools, and the Google Calendar tools. They need a local process or files.
+- Browser requests from origins other than `ALLOWED_ORIGINS` (default `https://claude.ai`) are refused, and so are bodies over 1 MiB.
 
-- Never request TimeTree credentials through an AI chat or an MCP tool. Credential onboarding must use a separate trusted channel owned by the AUTH workstream.
-- Remote access is **default-deny**: `TIMETREE_REMOTE_BEARER_TOKEN` must be set to an independently generated secret of at least 32 UTF-8 bytes. Never put this token in source control, query strings, prompts or logs.
-- Configure `TIMETREE_REMOTE_ALLOWED_ORIGINS` with explicit comma-separated HTTPS origins. Browser Origin headers, when present, must match. Origin checks are **not authentication**.
-- Remote mutation is disabled by default; `TIMETREE_REMOTE_ALLOW_WRITES=true` is an explicit opt-in. Tool annotations alone do not enforce write restrictions.
-- `TIMETREE_REMOTE_MAX_BODY_BYTES` defaults to 1048576 and is bounded to 10 MiB. Enforce the limit in the HTTP adapter before reading the complete request.
-- TLS termination, rate limiting, request timeouts, authorization before session creation, and strict no-store responses are required in the eventual adapter.
-- A single global bearer token is **not multi-user isolation**. Do not share one process between users: use per-user isolated credentials, sessions, and server instances until a reviewed identity-to-credential binding exists.
-- Keep the server bound to loopback or a private network until the HTTP transport and independent security review are complete.
+## Deploy
 
-## Verification gate
+You need Node.js 20+, a Cloudflare account (the free plan is enough) and a GitHub account.
 
-Test unauthenticated requests, invalid bearer tokens, untrusted origins, oversized bodies, read-only mutation attempts, cross-user isolation, disconnect cleanup, and MCP initialize/tool round trips. Then perform read-only live TimeTree tests. Isolated-calendar write/delete and actual iPhone ChatGPT connectivity require separate end-to-end verification.
+1. Get the code and sign in to Cloudflare:
+
+   ```sh
+   git clone https://github.com/ODU33104/TimeTree-MCP.git
+   cd TimeTree-MCP
+   npm ci
+   npx wrangler@4 login
+   ```
+
+2. Deploy once to get your URL. Wrangler creates the KV namespace for `OAUTH_KV` and prints `https://timetree-mcp.<your-subdomain>.workers.dev`:
+
+   ```sh
+   npm run deploy:worker
+   ```
+
+3. Create a GitHub OAuth App at <https://github.com/settings/applications/new>:
+   - Homepage URL: `https://timetree-mcp.<your-subdomain>.workers.dev`
+   - Authorization callback URL: `https://timetree-mcp.<your-subdomain>.workers.dev/callback`
+   - Then generate a client secret.
+
+4. Set the secrets. Each command asks for the value in the terminal. Never paste them into a chat:
+
+   ```sh
+   npx wrangler@4 secret put TIMETREE_EMAIL
+   npx wrangler@4 secret put TIMETREE_PASSWORD
+   npx wrangler@4 secret put GITHUB_CLIENT_ID
+   npx wrangler@4 secret put GITHUB_CLIENT_SECRET
+   npx wrangler@4 secret put ALLOWED_GITHUB_LOGIN   # your GitHub login, or your numeric GitHub user ID
+   ```
+
+5. In Claude, add a custom connector with the URL `https://timetree-mcp.<your-subdomain>.workers.dev/mcp`. Connect, approve the consent page, then sign in with GitHub.
+
+6. Ask Claude to list your TimeTree calendars.
+
+To allow writes later, set `TIMETREE_ALLOW_WRITES = "true"` under `[vars]` in `wrangler.toml` and deploy again. To see logs, run `npx wrangler@4 tail`.
+
+## If TimeTree refuses Cloudflare
+
+TimeTree may block sign-ins from data-center addresses. Then `list_calendars` fails with `[AUTH_FAILED]` or `[NETWORK]`, and `wrangler tail` shows the TimeTree response status. If that happens:
+
+- Keep using the local server (the Claude Desktop extension or Claude Code), which signs in from your own connection.
+- Or run the same Worker on a computer at home with `npm run dev:worker -- --ip 0.0.0.0` behind a Cloudflare Tunnel. This is untested, and `wrangler dev` is not built for long-running use.
+
+## Security notes
+
+- Never put TimeTree credentials or the GitHub client secret in source control, chat or tool arguments. Use `wrangler secret put` or the Cloudflare dashboard.
+- One deployment serves one TimeTree account. Set `ALLOWED_GITHUB_LOGIN` only to your own account, and do not treat the URL as multi-user.
+- To revoke access, remove the connector in Claude and rotate `GITHUB_CLIENT_SECRET`. Changing `ALLOWED_GITHUB_LOGIN` blocks new sign-ins, but tokens already issued stay valid until they expire. Clear the `OAUTH_KV` namespace to cut them off at once.
+- `src/remote/security.ts` (the earlier bearer-token policy) is not used by the Worker.
+
+## Local development
+
+Put the same five values in a git-ignored `.dev.vars` file (one `NAME=value` per line), then run `npm run dev:worker`. `tests/remote-worker.test.mjs` covers the MCP endpoint (with TimeTree stubbed) and the GitHub callback without any network access.
