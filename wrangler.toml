@@ -1,0 +1,20 @@
+# Remote MCP server on Cloudflare Workers. Setup: docs/remote-deployment.md
+# Secrets (never in this file): TIMETREE_EMAIL, TIMETREE_PASSWORD,
+# GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, ALLOWED_GITHUB_LOGIN
+name = "timetree-mcp"
+main = "src/remote/worker.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
+workers_dev = true
+
+# OAuth grants and tokens (hashed) and the cached TimeTree session.
+# No id: Wrangler creates the namespace on the first deploy.
+[[kv_namespaces]]
+binding = "OAUTH_KV"
+
+[vars]
+# "true" lets Claude create, change and delete TimeTree data. Read-only otherwise.
+TIMETREE_ALLOW_WRITES = "false"
+
+[observability]
+enabled = true

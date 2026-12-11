@@ -44,3 +44,7 @@ playwright-report/
 .omx/
 .omc/
 .claude/settings.local.json
+
+# Cloudflare Worker (remote MCP) local state and secrets
+.wrangler/
+.dev.vars
