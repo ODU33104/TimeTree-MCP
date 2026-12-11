@@ -156,6 +156,10 @@ GUI 클라이언트가 `node`를 찾지 못하면 `command -v node`로 나온 �
 
 파라미터와 사용 예시: [COMMANDS.md](COMMANDS.md)
 
+## 원격 커넥터 (Cloudflare Workers, 실험적)
+
+웹이나 휴대폰의 Claude에서 TimeTree를 쓰려면 읽기 전용 원격 서버를 본인의 Cloudflare 계정에 배포하고 사용자 지정 커넥터로 추가합니다. 로그인은 GitHub로 하며 계정 하나로 제한됩니다. 절차는 [docs/remote-deployment.md](docs/remote-deployment.md)를 참고하세요. TimeTree가 Cloudflare에서의 로그인을 거부할 수 있지만, 로컬 서버는 그대로 사용할 수 있습니다.
+
 ## 개인정보와 보안
 
 - 이메일과 비밀번호는 MCP 클라이언트 설정이나 Claude Desktop 확장 프로그램 설정에만 저장되고, TimeTree에만 전송됩니다.
