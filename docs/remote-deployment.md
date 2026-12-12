@@ -39,7 +39,7 @@ You need Node.js 22+, a Cloudflare account (the free plan is enough) and a GitHu
    - Authorization callback URL: `https://timetree-mcp.<your-subdomain>.workers.dev/callback`
    - Then generate a client secret.
 
-4. Set the secrets. Each command asks for the value in the terminal. Never paste them into a chat:
+4. Set the runtime secrets directly in the Cloudflare dashboard (Workers & Pages → your Worker → Settings → Variables and Secrets → Add → Secret). Add the four credential values below. `ALLOWED_GITHUB_LOGIN` is a non-secret account identifier and can be set as Text in the dashboard, or as a secret using the CLI. If it is already set correctly, leave it unchanged. Do not add duplicate bindings. Never paste credentials into a chat. Alternatively, use these interactive terminal commands:
 
    ```sh
    npx wrangler@4 secret put TIMETREE_EMAIL

@@ -1,11 +1,15 @@
 # Remote MCP server on Cloudflare Workers. Setup: docs/remote-deployment.md
 # Secrets (never in this file): TIMETREE_EMAIL, TIMETREE_PASSWORD,
-# GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, ALLOWED_GITHUB_LOGIN
+# GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET
+# Set ALLOWED_GITHUB_LOGIN in the dashboard (or as a Worker secret).
 name = "timetree-mcp"
 main = "src/remote/worker.ts"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 workers_dev = true
+preview_urls = false
+# Preserve dashboard-configured variables (e.g. ALLOWED_GITHUB_LOGIN) on deploy.
+keep_vars = true
 
 # OAuth grants and tokens (hashed) and the cached TimeTree session.
 # No id: Wrangler creates the namespace on the first deploy.
