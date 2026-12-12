@@ -41,6 +41,14 @@
     { "name": "find_available_slots", "description": "Read-only free/busy suggestions across explicitly selected calendars." },
     { "name": "detect_event_conflicts", "description": "Read-only overlapping event detection across selected calendars." },
     { "name": "get_updated_events", "description": "Find events changed after a point in time." },
+    { "name": "preview_calendar_bridge", "description": "Preview a calendar export plan without writing to either calendar." },
+    { "name": "export_calendar_bridge_ics", "description": "Generate an ICS export of selected TimeTree events." },
+    { "name": "preview_google_calendar_bridge", "description": "Compare TimeTree and Google Calendar events without writing." },
+    { "name": "connect_google_calendar", "description": "Start local Google Calendar OAuth consent for read-only access." },
+    { "name": "google_connection_status", "description": "Check local Google Calendar connection status." },
+    { "name": "list_google_calendars", "description": "List calendars available through the local Google connection." },
+    { "name": "get_google_calendar_events", "description": "Read events from a selected Google calendar." },
+    { "name": "disconnect_google_calendar", "description": "Disconnect the local Google Calendar session." },
     { "name": "create_event", "description": "Create an event." },
     { "name": "update_event", "description": "Change an event." },
     { "name": "delete_event", "description": "Delete an event." },
@@ -70,7 +78,8 @@
   "license": "MIT",
   "privacy_policies": [
     "https://timetreeapp.com/intl/en/terms/privacy",
-    "https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement"
+    "https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement",
+    "https://policies.google.com/privacy"
   ],
   "compatibility": {
     "platforms": ["darwin", "win32"],

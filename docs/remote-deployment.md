@@ -12,7 +12,7 @@ The Worker in `src/remote/worker.ts` serves the TimeTree tools over MCP Streamab
 - The Worker signs in to TimeTree with `TIMETREE_EMAIL` and `TIMETREE_PASSWORD` from Worker secrets. The session cookie is cached in KV for 6 hours, and the client signs in again when TimeTree rejects it.
 - Read-only by default. Write tools are listed and callable only when `TIMETREE_ALLOW_WRITES` is `"true"`.
 - Not served remotely: `check_connection`, the Calendar Bridge preview and ICS tools, and the Google Calendar tools. They need a local process or files.
-- Browser requests from origins other than `ALLOWED_ORIGINS` (default `https://claude.ai`) are refused, and so are bodies over 1 MiB.
+- Browser requests from origins other than `ALLOWED_ORIGINS` (default `https://claude.ai`, `https://chatgpt.com`; ChatGPT end-to-end compatibility is not yet verified) are refused, and so are bodies over 1 MiB.
 
 ## Deploy
 

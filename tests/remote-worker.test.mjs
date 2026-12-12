@@ -126,6 +126,8 @@ test('browser origins outside the allowlist, oversized bodies and missing secret
   const kv = fakeKv();
   assert.equal((await handleMcpRequest(mcpRequest('tools/list', {}, { origin: 'https://evil.example' }), baseEnv(kv))).status, 403);
   assert.equal((await handleMcpRequest(mcpRequest('tools/list', {}, { origin: 'https://claude.ai' }), baseEnv(kv))).status, 200);
+  assert.equal((await handleMcpRequest(mcpRequest('tools/list', {}, { origin: 'https://chatgpt.com' }), baseEnv(kv))).status, 200);
+  assert.equal((await handleMcpRequest(mcpRequest('tools/list', {}, { origin: 'https://chatgpt.com.evil.example' }), baseEnv(kv))).status, 403);
   assert.equal((await handleMcpRequest(mcpRequest('tools/list', {}, { 'content-length': String(2 * 1024 * 1024) }), baseEnv(kv))).status, 413);
   const missing = await handleMcpRequest(mcpRequest('tools/list'), { OAUTH_KV: kv });
   assert.equal(missing.status, 500);

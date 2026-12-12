@@ -81,11 +81,15 @@ test('MCP Apps capable client gets preview UI metadata and readable resource', {
 
 test('plain MCP client sees the same tools without UI metadata', { timeout: 45000 }, async () => {
   const h = harness(false);
+  const ui = harness(true);
   try {
-    await h.init();
+    await Promise.all([h.init(), ui.init()]);
     const tools = (await h.rpc('tools/list')).tools;
-    assert.equal(tools.length, 18);
-    assert.equal(tools.find(tool => tool.name === 'preview_calendar_bridge')._meta?.ui, undefined);
-    assert.equal(tools.find(tool => tool.name === 'export_calendar_bridge_ics')._meta?.ui, undefined);
-  } finally { h.close(); }
+    const uiTools = (await ui.rpc('tools/list')).tools;
+    assert.deepEqual(tools.map(tool => tool.name).sort(), uiTools.map(tool => tool.name).sort());
+    for (const tool of tools) assert.equal(tool._meta?.ui, undefined, tool.name);
+    for (const name of ['preview_calendar_bridge', 'export_calendar_bridge_ics', 'preview_google_calendar_bridge']) {
+      assert.ok(tools.some(tool => tool.name === name), name);
+    }
+  } finally { h.close(); ui.close(); }
 });

@@ -20,7 +20,7 @@ import { boundedRequest, MAX_MCP_BODY_BYTES, RequestBodyError, noStore } from '.
 export const SESSION_KEY = 'timetree:session';
 /** TimeTree keeps a web session for longer; a stale one only costs a sign-in. */
 const SESSION_TTL_SECONDS = 6 * 60 * 60;
-const DEFAULT_ALLOWED_ORIGINS = ['https://claude.ai'];
+const DEFAULT_ALLOWED_ORIGINS = ['https://claude.ai', 'https://chatgpt.com'];
 
 export interface McpEnv {
   OAUTH_KV: KVNamespaceLike;
@@ -28,7 +28,7 @@ export interface McpEnv {
   TIMETREE_PASSWORD?: string;
   /** "true" lists and runs the write tools. Anything else: read-only. */
   TIMETREE_ALLOW_WRITES?: string;
-  /** Comma-separated HTTPS origins allowed to call from a browser. Default: https://claude.ai */
+  /** Comma-separated HTTPS origins allowed to call from a browser. Default: https://claude.ai, https://chatgpt.com */
   ALLOWED_ORIGINS?: string;
 }
 
