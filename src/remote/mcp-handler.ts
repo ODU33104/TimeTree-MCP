@@ -15,11 +15,11 @@ import { isToolAllowed } from '../utils/tool-access.js';
 import { logger } from '../utils/logger.js';
 import { registerRemoteTools } from './tools.js';
 import type { KVNamespaceLike, WaitUntilContext } from './types.js';
+import { boundedRequest, MAX_MCP_BODY_BYTES, RequestBodyError, noStore } from './request-boundary.js';
 
 export const SESSION_KEY = 'timetree:session';
 /** TimeTree keeps a web session for longer; a stale one only costs a sign-in. */
 const SESSION_TTL_SECONDS = 6 * 60 * 60;
-const DEFAULT_MAX_BODY_BYTES = 1024 * 1024;
 const DEFAULT_ALLOWED_ORIGINS = ['https://claude.ai'];
 
 export interface McpEnv {
@@ -73,9 +73,11 @@ export async function handleMcpRequest(request: Request, env: McpEnv, ctx?: Wait
     return jsonRpcError(403, 'Origin not allowed');
   }
 
-  const length = Number(request.headers.get('Content-Length') ?? 0);
-  if (!Number.isFinite(length) || length > DEFAULT_MAX_BODY_BYTES) {
-    return jsonRpcError(413, 'Request body too large');
+  try {
+    request = await boundedRequest(request, MAX_MCP_BODY_BYTES);
+  } catch (error) {
+    if (error instanceof RequestBodyError) return jsonRpcError(error.status, error.message);
+    throw error;
   }
 
   if (!env.TIMETREE_EMAIL || !env.TIMETREE_PASSWORD) {
@@ -108,7 +110,7 @@ export async function handleMcpRequest(request: Request, env: McpEnv, ctx?: Wait
         .catch(() => logger.warn('Could not save the TimeTree session'));
       if (ctx) ctx.waitUntil(write); else await write;
     }
-    return response;
+    return noStore(response);
   } finally {
     void server.close().catch(() => undefined);
   }

@@ -15,7 +15,8 @@ import {
   authorizationErrorRedirect,
 } from '@cloudflare/workers-oauth-provider';
 import { handleMcpRequest, type McpEnv } from './mcp-handler.js';
-import { createAuthHandler, type AuthEnv } from './github-auth.js';
+import { createAuthHandler, isAllowedGrant, type AuthEnv } from './github-auth.js';
+import { noStore } from './request-boundary.js';
 import type { WaitUntilContext } from './types.js';
 
 type Env = McpEnv & Omit<AuthEnv, 'OAUTH_PROVIDER'>;
@@ -24,6 +25,9 @@ const authHandler = createAuthHandler({ AuthorizationError, CimdFetchError, auth
 
 const apiHandler = {
   fetch(request: Request, env: Env, ctx: WaitUntilContext) {
+    if (!isAllowedGrant(env.ALLOWED_GITHUB_LOGIN, ctx.props)) {
+      return new Response('Access denied', { status: 403, headers: { 'Cache-Control': 'no-store' } });
+    }
     return handleMcpRequest(request, env, ctx);
   },
 };
@@ -61,6 +65,6 @@ export default {
     if (url.protocol !== 'https:' && url.hostname !== 'localhost' && url.hostname !== '127.0.0.1') {
       return Promise.resolve(new Response('HTTPS required', { status: 400 }));
     }
-    return providerFor(url.origin).fetch(request, env as any, ctx as any);
+    return providerFor(url.origin).fetch(request, env as any, ctx as any).then(noStore);
   },
 };

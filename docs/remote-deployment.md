@@ -16,13 +16,14 @@ The Worker in `src/remote/worker.ts` serves the TimeTree tools over MCP Streamab
 
 ## Deploy
 
-You need Node.js 20+, a Cloudflare account (the free plan is enough) and a GitHub account.
+You need Node.js 22+, a Cloudflare account (the free plan is enough) and a GitHub account.
 
 1. Get the code and sign in to Cloudflare:
 
    ```sh
    git clone https://github.com/ODU33104/TimeTree-MCP.git
    cd TimeTree-MCP
+   git switch feat/remote-worker  # until the remote implementation is merged into main
    npm ci
    npx wrangler@4 login
    ```
@@ -65,9 +66,13 @@ TimeTree may block sign-ins from data-center addresses. Then `list_calendars` fa
 
 - Never put TimeTree credentials or the GitHub client secret in source control, chat or tool arguments. Use `wrangler secret put` or the Cloudflare dashboard.
 - One deployment serves one TimeTree account. Set `ALLOWED_GITHUB_LOGIN` only to your own account, and do not treat the URL as multi-user.
-- To revoke access, remove the connector in Claude and rotate `GITHUB_CLIENT_SECRET`. Changing `ALLOWED_GITHUB_LOGIN` blocks new sign-ins, but tokens already issued stay valid until they expire. Clear the `OAUTH_KV` namespace to cut them off at once.
+- To revoke access, remove the connector in Claude and rotate `GITHUB_CLIENT_SECRET`. Changing `ALLOWED_GITHUB_LOGIN` blocks new sign-ins and requests with previously issued grants for the old account. To invalidate grants for the same account, revoke them through the OAuth provider; clearing the dedicated `OAUTH_KV` namespace also removes stored OAuth data and the cached TimeTree session.
 - `src/remote/security.ts` (the earlier bearer-token policy) is not used by the Worker.
 
 ## Local development
 
 Put the same five values in a git-ignored `.dev.vars` file (one `NAME=value` per line), then run `npm run dev:worker`. `tests/remote-worker.test.mjs` covers the MCP endpoint (with TimeTree stubbed) and the GitHub callback without any network access.
+
+## Release gate (not yet verified)
+
+Run `npm run typecheck`, `npm test`, `npm run build:mcpb` and `npx wrangler@4 deploy --dry-run` before merging or deploying. Verify OAuth discovery, unauthenticated 401, consent denial, allowed and refused identities, initialization, tools/list and a read-only calendar call on a test deployment. ChatGPT and other clients have not been verified. Never enable writes solely to test connectivity.

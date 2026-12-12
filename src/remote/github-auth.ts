@@ -7,6 +7,7 @@
  */
 
 import { logger } from '../utils/logger.js';
+import { boundedRequest, MAX_CONSENT_BODY_BYTES, RequestBodyError } from './request-boundary.js';
 
 const GITHUB_AUTHORIZE_URL = 'https://github.com/login/oauth/authorize';
 const GITHUB_TOKEN_URL = 'https://github.com/login/oauth/access_token';
@@ -104,6 +105,15 @@ export function isAllowedGithubUser(allowed: string | undefined, user: { login?:
   return typeof user.login === 'string' && user.login.toLowerCase() === expected.toLowerCase();
 }
 
+/** Recheck the identity embedded in an already-issued grant against current policy. */
+export function isAllowedGrant(allowed: string | undefined, props: unknown): boolean {
+  if (!props || typeof props !== 'object') return false;
+  const grant = props as Partial<GrantProps>;
+  return typeof grant.githubLogin === 'string' && typeof grant.githubId === 'number'
+    && Number.isSafeInteger(grant.githubId) && grant.githubId > 0
+    && isAllowedGithubUser(allowed, { login: grant.githubLogin, id: grant.githubId });
+}
+
 function consentPage(details: ConsentDescriptionLike, handle: string): string {
   const name = escapeHtml(details.clientName);
   const origin = details.clientDomain
@@ -145,11 +155,17 @@ export function createAuthHandler(lib: AuthLibrary) {
         }
         if (url.pathname === '/authorize' && request.method === 'POST') {
           const oauth = env.OAUTH_PROVIDER;
+          try {
+            request = await boundedRequest(request, MAX_CONSENT_BODY_BYTES);
+          } catch (error) {
+            if (error instanceof RequestBodyError) return page(error.status, 'Invalid request', '<p>Request body rejected.</p>');
+            throw error;
+          }
           const form = await request.formData();
           const handle = String(form.get('handle') ?? '');
           if (form.get('decision') !== 'approve') {
             const denied = await oauth.denyConsent(request, handle);
-            return new Response(null, { status: 302, headers: denied.headers });
+            return redirect(denied.redirectTo, denied.headers);
           }
           const approved = await oauth.approveConsent(request, handle);
           const verifier = randomVerifier();

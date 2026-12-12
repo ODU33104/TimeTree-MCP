@@ -11,4 +11,6 @@ export interface KVNamespaceLike {
 
 export interface WaitUntilContext {
   waitUntil(promise: Promise<unknown>): void;
+  /** OAuth provider attaches the authorized grant props for protected requests. */
+  props?: unknown;
 }

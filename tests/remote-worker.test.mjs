@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { handleMcpRequest, SESSION_KEY } from '../.test-dist/remote/mcp-handler.js';
 import { registerRemoteTools } from '../.test-dist/remote/tools.js';
-import { createAuthHandler, isAllowedGithubUser } from '../.test-dist/remote/github-auth.js';
+import { createAuthHandler, isAllowedGithubUser, isAllowedGrant } from '../.test-dist/remote/github-auth.js';
 import { registerTools } from '../.test-dist/tools/index.js';
 import { isToolAllowed } from '../.test-dist/utils/tool-access.js';
 
@@ -220,4 +220,49 @@ test('sign-in pages refuse to run without the GitHub secrets', async () => {
   const response = await handler.fetch(new Request('https://w.example/authorize'), { OAUTH_PROVIDER: {} });
   assert.equal(response.status, 500);
   assert.equal(response.headers.get('x-frame-options'), 'DENY');
+});
+
+test('actual body size is enforced without Content-Length and mismatches fail closed', async (t) => {
+  const calls = stubTimeTree(t);
+  const kv = fakeKv();
+  const oversized = new Request('https://timetree-mcp.example.workers.dev/mcp', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: new ReadableStream({ start(c) { c.enqueue(new Uint8Array(1024 * 1024 + 1)); c.close(); } }),
+    duplex: 'half',
+  });
+  assert.equal(oversized.headers.get('content-length'), null);
+  assert.equal((await handleMcpRequest(oversized, baseEnv(kv))).status, 413);
+  assert.equal((await handleMcpRequest(mcpRequest('tools/list', {}, { 'content-length': '1' }), baseEnv(kv))).status, 400);
+  assert.equal(calls.length, 0);
+  assert.equal(kv.puts.length, 0);
+  const ok = await handleMcpRequest(mcpRequest('tools/list'), baseEnv(kv));
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get('cache-control'), 'no-store');
+});
+
+test('previously issued grants must still match current allowed identity', () => {
+  const grant = { githubLogin: 'example-owner', githubId: 123 };
+  assert.equal(isAllowedGrant('123', grant), true);
+  assert.equal(isAllowedGrant('EXAMPLE-OWNER', grant), true);
+  assert.equal(isAllowedGrant('other', grant), false);
+  assert.equal(isAllowedGrant(undefined, grant), false);
+  assert.equal(isAllowedGrant('example-owner', undefined), false);
+  assert.equal(isAllowedGrant('example-owner', { githubLogin: 'example-owner' }), false);
+});
+
+test('denying consent preserves the redirect and never completes authorization', async () => {
+  const handler = createAuthHandler(lib);
+  const oauth = fakeOAuth();
+  oauth.helpers.denyConsent = async () => ({
+    redirectTo: 'https://client.example/callback?error=access_denied',
+    headers: new Headers(),
+  });
+  const request = new Request('https://w.example/authorize', {
+    method: 'POST', body: new URLSearchParams({ handle: 'test', decision: 'deny' }),
+  });
+  const response = await handler.fetch(request, authEnv(oauth.helpers));
+  assert.equal(response.status, 302);
+  assert.equal(response.headers.get('location'), 'https://client.example/callback?error=access_denied');
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal(oauth.completed.length, 0);
 });
