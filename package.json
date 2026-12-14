@@ -19,7 +19,9 @@
     "typecheck": "tsc --noEmit",
     "test:build": "node -e \"require('node:fs').rmSync('.test-dist',{recursive:true,force:true})\" && tsc --outDir .test-dist --rootDir src --declaration false --declarationMap false --sourceMap false",
     "test": "npm run build && npm run test:build && node --test tests/*.test.mjs",
-    "verify": "npm run typecheck && npm test && npm audit --audit-level=high"
+    "verify": "npm run typecheck && npm test && npm audit --audit-level=high",
+    "dev:worker": "npx wrangler@4 dev",
+    "deploy:worker": "npx wrangler@4 deploy"
   },
   "keywords": [
     "mcp",
@@ -35,6 +37,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@cloudflare/workers-oauth-provider": "^1.4.2",
     "@types/node": "^26.6.4",
     "tsup": "^8.3.5",
     "typescript": "^5.7.2"

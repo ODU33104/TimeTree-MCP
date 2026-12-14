@@ -13,7 +13,7 @@ export async function downloadCommentImage(objectKey: string): Promise<{ data: B
   try {
     const response = await fetch(url, {
       credentials: 'omit',
-      redirect: 'error',
+      redirect: 'manual', // A 3xx is not ok and fails below; Workers reject 'error'.
       signal: AbortSignal.timeout(30_000),
     });
     if (!response.ok) {

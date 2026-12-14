@@ -189,7 +189,8 @@ export function createExportCalendarBridgeIcsTool(apiClient: TimeTreeAPIClient) 
       try {
         const input = parseToolInput(ExportBridgeIcsInputSchema, args);
         const calendarId = String(input.calendar_id);
-        const events = selectedEvents(await apiClient.getEventsByCalendar(calendarId), input.start_at, input.end_at);
+        const tally: SkipTally = { skipped: 0 };
+        const events = selectedEvents(await apiClient.getEventsByCalendar(calendarId, 0, tally), input.start_at, input.end_at);
         ensureWithinLimit(events.length, input.max_events);
         if (tally.skipped > 0) {
           throw new InvalidArgumentError('calendar_id', '読み取れない予定があるため書き出しを中止しました',

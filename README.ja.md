@@ -165,6 +165,10 @@ GUI クライアントが `node` を見つけられない場合は、`command -v
 
 この実装はChatGPTモバイルなどのリモート接続用認証ではありません。Googleへの予定書き込み・定期同期・トークンの永続保存は未対応です。MCP Apps非対応のClaude・Gemini等でも、MCPツール自体はJSON/テキストで利用する設計です。
 
+## リモートコネクタ（Cloudflare Workers、試験版）
+
+Web版やスマホのClaudeからTimeTreeを使うには、読み取り専用のリモートサーバーを自分のCloudflareアカウントにデプロイし、カスタムコネクタとして追加します。サインインはGitHubで、1アカウントだけに限定します。手順は [docs/remote-deployment.md](docs/remote-deployment.md) を参照してください。TimeTreeがCloudflareからのサインインを拒否する場合がありますが、ローカルのサーバーはそのまま使えます。
+
 ## GitHub Actionsなしのローカル検証
 
 `npm ci && npm run typecheck && npm test && npm run build` をローカルのNode.js環境で実行します。無料枠の消費を避けるため、GitHub Actionsの3ワークフローはリポジトリから削除しました。

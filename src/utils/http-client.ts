@@ -110,7 +110,7 @@ export class HttpClient {
         headers: this.buildHeaders(headers, requiresCsrf),
         body: body ? JSON.stringify(body) : undefined,
         signal: controller.signal,
-        redirect: 'error', // Never forward credentials across redirects.
+        redirect: 'manual', // Never follow redirects (a 3xx is not ok and fails below). Workers reject 'error'.
       });
 
       clearTimeout(timeoutId);

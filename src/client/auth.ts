@@ -21,6 +21,12 @@ export interface AuthConfig {
   password: string;
 }
 
+/** A TimeTree session cookie and CSRF token kept between requests by a stateless host. */
+export interface PersistedSession {
+  cookie: string;
+  csrfToken?: string;
+}
+
 export class TimeTreeAuthManager {
   private httpClient: HttpClient;
   private email: string;
@@ -156,6 +162,31 @@ export class TimeTreeAuthManager {
    */
   getHttpClient(): HttpClient {
     return this.httpClient;
+  }
+
+  /**
+   * Session state for a host that keeps it between requests (the remote Worker stores it in KV).
+   * Undefined until signed in. Contains auth material: never log or return it to a client.
+   */
+  exportSession(): PersistedSession | undefined {
+    const cookie = this.httpClient.getSessionCookie();
+    if (!this.authenticated || !cookie) return undefined;
+    const csrfToken = this.httpClient.getCsrfToken() ?? this.csrfToken;
+    return csrfToken ? { cookie, csrfToken } : { cookie };
+  }
+
+  /**
+   * Reuse a session saved by exportSession(). TimeTree may have expired it: the API client
+   * signs in again when a request is rejected, so a stale session costs one retry.
+   */
+  restoreSession(session: PersistedSession): void {
+    if (typeof session?.cookie !== 'string' || !session.cookie) return;
+    this.httpClient.setSessionCookie(session.cookie);
+    if (typeof session.csrfToken === 'string' && session.csrfToken) {
+      this.csrfToken = session.csrfToken;
+      this.httpClient.setCsrfToken(session.csrfToken);
+    }
+    this.authenticated = true;
   }
 
   /**

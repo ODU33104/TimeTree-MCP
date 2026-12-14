@@ -32,7 +32,9 @@ Write operations depend on TimeTree web authentication and CSRF handling. Keep e
 
 ## Architecture Map
 
-- `src/index.ts` - MCP server entry point and request routing.
+- `src/index.ts` - stdio entry point: credentials, update check and transport.
+- `src/server.ts` - MCP request handlers shared by stdio and the remote Worker.
+- `src/remote/worker.ts`, `src/remote/github-auth.ts`, `src/remote/mcp-handler.ts`, `src/remote/tools.ts` - Cloudflare Worker: OAuth provider, GitHub sign-in limited to one account, the `/mcp` endpoint, and the tools served remotely. Deployed with `wrangler.toml`; see `docs/remote-deployment.md`. Nothing here may import `node:http` or `node:net`.
 - `src/config/config.ts` - TimeTree constants, API paths, and client metadata.
 - `src/client/auth.ts` - Email/password authentication, CSRF extraction, and session state coordination.
 - `src/client/api.ts` - TimeTree HTTP client operations, pagination, and domain-specific API methods.
