@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Browser sign-in: `node dist/index.js login` opens a local sign-in page (OAuth-loopback style, like Google Calendar clients) and saves only the session cookie to `~/.config/timetree-mcp/session.json` (mode 600; override with `TIMETREE_SESSION_FILE`). The password is never stored, and the server then starts without `TIMETREE_EMAIL` / `TIMETREE_PASSWORD` in the MCP configuration. `login --terminal` keeps a hidden-input terminal prompt. When the saved session expires, tools report that `login` should be run again. Env-based sign-in is unchanged.
+
 ## [0.9.0] - 2026-11-06
 
 ### Fixed

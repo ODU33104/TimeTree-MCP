@@ -35,6 +35,8 @@ Write operations depend on TimeTree web authentication and CSRF handling. Keep e
 - `src/index.ts` - MCP server entry point and request routing.
 - `src/config/config.ts` - TimeTree constants, API paths, and client metadata.
 - `src/client/auth.ts` - Email/password authentication, CSRF extraction, and session state coordination.
+- `src/credentials/session-store.ts` - Saved session cookie from the `login` command (mode 0600, permission-checked on load).
+- `src/onboarding/browser-login.ts` / `login-cli.ts` - One-time browser (loopback) or terminal sign-in; never an MCP tool.
 - `src/client/api.ts` - TimeTree HTTP client operations, pagination, and domain-specific API methods.
 - `src/tools/` - MCP tool definitions, input/output shaping, annotations, and output schemas (shared pieces in `shared-schemas.ts`).
 - `src/utils/recurrence.ts` - RRULE/EXDATE expansion and the series edits behind the occurrence tools.
@@ -85,7 +87,7 @@ Extension rules:
 
 - Never commit real `TIMETREE_EMAIL`, `TIMETREE_PASSWORD`, cookies, CSRF tokens, session IDs, request captures, or personal calendar content.
 - Do not create or commit `.env` files. Credentials must come from MCP client environment configuration or the extension's `user_config`.
-- Session cookies and CSRF tokens should remain in memory only.
+- CSRF tokens remain in memory only. The session cookie may be saved to disk only by the explicit `login` command (browser loopback page or `--terminal` prompt), in a mode-0600 file (`~/.config/timetree-mcp/session.json`, overridable with `TIMETREE_SESSION_FILE`); the password is never stored. Env-based sign-in does not persist the session.
 - All logs must go to stderr. MCP uses stdout for JSON-RPC, so `console.log()` can break protocol output.
 - Use the shared logger so sensitive fields are masked consistently.
 - Do not expose upstream implementation details in normal MCP tool responses unless they are necessary for debugging and safe to share.

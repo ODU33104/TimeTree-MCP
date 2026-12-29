@@ -17,20 +17,29 @@ export class AuthenticationError extends Error {
 }
 
 export interface AuthConfig {
-  email: string;
-  password: string;
+  /** Email/password sign-in. Omit both when a saved session cookie is used. */
+  email?: string;
+  password?: string;
+  /** Session cookie saved by the `login` command; used when no password is configured. */
+  sessionCookie?: string;
+  /** Called with the fresh session cookie after a password sign-in (explicit opt-in persistence). */
+  onSessionCookie?: (sessionCookie: string) => Promise<void>;
 }
 
 export class TimeTreeAuthManager {
   private httpClient: HttpClient;
-  private email: string;
-  private password: string;
+  private email?: string;
+  private password?: string;
+  private savedSessionCookie?: string;
+  private onSessionCookie?: (sessionCookie: string) => Promise<void>;
   private authenticated: boolean = false;
   private csrfToken?: string;
 
   constructor(config: AuthConfig) {
     this.email = config.email;
     this.password = config.password;
+    this.savedSessionCookie = config.sessionCookie;
+    this.onSessionCookie = config.onSessionCookie;
     this.httpClient = new HttpClient({
       timeout: TIMETREE_CONFIG.RATE_LIMIT.TIMEOUT_MS,
     });
@@ -73,7 +82,43 @@ export class TimeTreeAuthManager {
   /**
    * Authenticate with TimeTree and obtain session cookie
    */
+  /**
+   * Reuse the session cookie saved by the `login` command. The session is
+   * verified against the current-user endpoint so an expired session fails
+   * here with a clear message instead of on the first calendar request.
+   */
+  private async authenticateWithSavedSession(): Promise<void> {
+    logger.info('Authenticating with saved TimeTree session');
+    this.httpClient.setSessionCookie(this.savedSessionCookie!);
+    try {
+      const url = `${TIMETREE_CONFIG.BASE_URL}${TIMETREE_CONFIG.ENDPOINTS.CURRENT_USER}`;
+      await this.httpClient.get(url);
+    } catch (error) {
+      this.authenticated = false;
+      this.httpClient.clearSessionCookie();
+      if ((error as any).statusCode === 401 || (error as any).statusCode === 403) {
+        throw new AuthenticationError(
+          'Saved TimeTree session has expired. Run `node dist/index.js login` again to sign in.',
+          (error as any).statusCode
+        );
+      }
+      throw new AuthenticationError('Authentication failed; check the saved session and connection');
+    }
+    await this.extractCsrfToken();
+    this.authenticated = true;
+    logger.info('Authentication successful (saved session)');
+  }
+
   async authenticate(): Promise<void> {
+    if (!this.email || !this.password) {
+      if (this.savedSessionCookie) {
+        return this.authenticateWithSavedSession();
+      }
+      throw new AuthenticationError(
+        'No TimeTree credentials configured. Run `node dist/index.js login` once, ' +
+        'or set TIMETREE_EMAIL and TIMETREE_PASSWORD in the MCP server configuration.'
+      );
+    }
     logger.info('Authenticating with TimeTree');
 
     const uuid = this.generateUUID();
@@ -100,6 +145,16 @@ export class TimeTreeAuthManager {
 
       this.authenticated = true;
       logger.info('Authentication successful');
+
+      // Persist only when the caller opted in (the `login` command); the
+      // password itself is never stored.
+      if (this.onSessionCookie) {
+        const fresh = this.httpClient.getSessionCookie();
+        if (fresh) {
+          this.savedSessionCookie = fresh;
+          await this.onSessionCookie(fresh);
+        }
+      }
     } catch (error) {
       this.authenticated = false;
 

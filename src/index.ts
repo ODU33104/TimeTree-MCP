@@ -15,7 +15,9 @@ import {
   ListResourcesRequestSchema,
   ReadResourceRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
-import { TimeTreeAuthManager } from './client/auth.js';
+import { TimeTreeAuthManager, type AuthConfig } from './client/auth.js';
+import { loadSession, sessionPath } from './credentials/session-store.js';
+import { loginLocally } from './onboarding/login-cli.js';
 import { TimeTreeAPIClient } from './client/api.js';
 import { registerTools, toolResult } from './tools/index.js';
 import { BRIDGE_APP_HTML, BRIDGE_APP_URI, BRIDGE_APP_MIME } from './ui/calendar-bridge.js';
@@ -36,35 +38,35 @@ const SERVER_INSTRUCTIONS = [
 ].join('\n');
 
 /**
- * Validate required environment variables
+ * Resolve how to sign in, easiest first:
+ * 1. A session saved by the one-time `login` command (no password anywhere).
+ * 2. TIMETREE_EMAIL / TIMETREE_PASSWORD from the MCP client configuration.
  */
-function validateEnvironment(): { email: string; password: string } {
+async function resolveAuthConfig(): Promise<AuthConfig> {
   const email = process.env.TIMETREE_EMAIL;
   const password = process.env.TIMETREE_PASSWORD;
-
-  if (!email || !password) {
-    console.error('❌ ERROR: Missing required environment variables');
-    console.error('');
-    console.error('TIMETREE_EMAIL and TIMETREE_PASSWORD must be set in your MCP server configuration.');
-    console.error('');
-    console.error('For Claude Desktop, add to ~/Library/Application Support/Claude/claude_desktop_config.json:');
-    console.error(JSON.stringify({
-      mcpServers: {
-        timetree: {
-          command: 'node',
-          args: ['/path/to/TimeTree-MCP/dist/index.js'],
-          env: {
-            TIMETREE_EMAIL: 'your-email@example.com',
-            TIMETREE_PASSWORD: 'your-password',
-          },
-        },
-      },
-    }, null, 2));
-    console.error('');
-    process.exit(1);
+  if (email && password) {
+    return { email, password };
   }
 
-  return { email, password };
+  const saved = await loadSession();
+  if (saved) {
+    logger.info('Using saved TimeTree session', { path: sessionPath() });
+    return { sessionCookie: saved.sessionCookie };
+  }
+
+  console.error('❌ ERROR: No TimeTree sign-in configured');
+  console.error('');
+  console.error('Easiest: run the one-time login in a terminal, then restart the server:');
+  console.error('');
+  console.error('  node /path/to/TimeTree-MCP/dist/index.js login');
+  console.error('');
+  console.error(`It saves only the session cookie to ${sessionPath()} (mode 600);`);
+  console.error('the password is never stored.');
+  console.error('');
+  console.error('Or set TIMETREE_EMAIL and TIMETREE_PASSWORD in your MCP server configuration.');
+  console.error('');
+  process.exit(1);
 }
 
 /**
@@ -73,11 +75,8 @@ function validateEnvironment(): { email: string; password: string } {
 async function main() {
   logger.info('Starting TimeTree MCP Server', { version: VERSION });
 
-  // Validate environment
-  const { email, password } = validateEnvironment();
-
-  // Initialize auth manager
-  const authManager = new TimeTreeAuthManager({ email, password });
+  // Resolve sign-in: saved session from `login`, or env credentials.
+  const authManager = new TimeTreeAuthManager(await resolveAuthConfig());
 
   // Initialize API client
   const apiClient = new TimeTreeAPIClient(authManager);
@@ -214,9 +213,17 @@ async function main() {
   });
 }
 
-// Start the server
-main().catch((error) => {
-  logger.error('Fatal error', { error });
-  console.error('Fatal error: TimeTree MCP server could not start. See sanitized server logs.');
-  process.exit(1);
-});
+// `node dist/index.js login` runs the one-time interactive sign-in instead
+// of the MCP server; anything else starts the server.
+if (process.argv[2] === 'login') {
+  loginLocally(process.argv.slice(3)).catch((error) => {
+    console.error(`Login failed: ${error instanceof Error ? error.message : 'unknown error'}`);
+    process.exit(1);
+  });
+} else {
+  main().catch((error) => {
+    logger.error('Fatal error', { error });
+    console.error('Fatal error: TimeTree MCP server could not start. See sanitized server logs.');
+    process.exit(1);
+  });
+}
