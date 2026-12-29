@@ -100,18 +100,20 @@ npm ci
 npm run build
 ```
 
-Then add the server to your MCP client. Example for Claude Desktop on macOS (`~/Library/Application Support/Claude/claude_desktop_config.json`):
+Sign in once in your browser (like Google Calendar's OAuth flow). This saves only the session cookie to `~/.config/timetree-mcp/session.json` (mode 600); the password is never stored:
+
+```bash
+node dist/index.js login
+```
+
+Then add the server to your MCP client — no email or password in the configuration. Example for Claude Desktop on macOS (`~/Library/Application Support/Claude/claude_desktop_config.json`):
 
 ```json
 {
   "mcpServers": {
     "timetree": {
       "command": "node",
-      "args": ["/absolute/path/to/TimeTree-MCP/dist/index.js"],
-      "env": {
-        "TIMETREE_EMAIL": "your-email@example.com",
-        "TIMETREE_PASSWORD": "your-password"
-      }
+      "args": ["/absolute/path/to/TimeTree-MCP/dist/index.js"]
     }
   }
 }
