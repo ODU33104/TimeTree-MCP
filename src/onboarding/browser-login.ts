@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { TimeTreeAuthManager } from '../client/auth.js';
 import { sessionPath, storeSession } from '../credentials/session-store.js';
+import { LOGIN_PAGE_STYLE, loginCardHeader } from './login-page.js';
 
 /**
  * Browser sign-in, modelled on the OAuth loopback flow used by Google
@@ -30,26 +31,23 @@ export interface BrowserLoginOptions {
   sessionFile?: string;
 }
 
-const PAGE_STYLE =
-  'body{font-family:system-ui,sans-serif;margin:2rem auto;max-width:22rem;padding:0 1rem}' +
-  'label{display:block;margin:.8rem 0 .2rem}input{width:100%;padding:.5rem;box-sizing:border-box}' +
-  'button{margin-top:1rem;padding:.6rem 1.2rem}.error{color:#b00020}';
-
 function page(title: string, body: string): string {
   return `<!doctype html><html lang="ja"><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width,initial-scale=1">` +
-    `<title>${title}</title><style>${PAGE_STYLE}</style></head><body>${body}</body></html>`;
+    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; form-action 'self'">` +
+    `<title>${title}</title><style>${LOGIN_PAGE_STYLE}</style></head><body>${body}</body></html>`;
 }
 
 function loginPage(token: string, error?: string): string {
   return page('TimeTree ログイン',
-    `<h1>TimeTree ログイン</h1>` +
+    loginCardHeader('TimeTree ログイン',
+      'ログインすると、このPCにセッションだけが保存されます。パスワードは保存されません。') +
     (error ? `<p class="error">${error}</p>` : '') +
-    `<p>ログインすると、このPCにセッションだけが保存されます。パスワードは保存されません。</p>` +
     `<form method="post" action="/login?token=${token}">` +
-    `<label>メールアドレス<input type="email" name="email" required autocomplete="username"></label>` +
+    `<label>メールアドレス<input type="email" name="email" required autocomplete="username" inputmode="email" placeholder="your-email@example.com"></label>` +
     `<label>パスワード<input type="password" name="password" required autocomplete="current-password"></label>` +
-    `<button type="submit">ログイン</button></form>`);
+    `<button type="submit">ログイン</button></form>` +
+    `<p class="note">TimeTree MCP（非公式）</p></main>`);
 }
 
 function tokenMatches(candidate: string | null, token: string): boolean {
@@ -106,7 +104,7 @@ export async function startBrowserLogin(options: BrowserLoginOptions = {}): Prom
   async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const url = new URL(request.url ?? '/', 'http://127.0.0.1');
     if (!tokenMatches(url.searchParams.get('token'), token)) {
-      send(response, 403, page('エラー', '<p class="error">無効なリンクです。</p>'));
+      send(response, 403, page('エラー', loginCardHeader('エラー', '') + '<p class="error">無効なリンクです。</p></main>'));
       return;
     }
     if (request.method === 'GET' && url.pathname === '/') {
@@ -114,7 +112,7 @@ export async function startBrowserLogin(options: BrowserLoginOptions = {}): Prom
       return;
     }
     if (request.method !== 'POST' || url.pathname !== '/login') {
-      send(response, 404, page('エラー', '<p class="error">見つかりません。</p>'));
+      send(response, 404, page('エラー', loginCardHeader('エラー', '') + '<p class="error">見つかりません。</p></main>'));
       return;
     }
 
@@ -140,7 +138,7 @@ export async function startBrowserLogin(options: BrowserLoginOptions = {}): Prom
     }
 
     send(response, 200, page('完了',
-      '<h1>ログイン完了</h1><p>セッションを保存しました。このタブを閉じてください。</p>'));
+      loginCardHeader('ログイン完了', 'セッションを保存しました。このタブを閉じてください。') + '</main>'));
     clearTimeout(timer);
     server.close();
     resolveDone(sessionFile);

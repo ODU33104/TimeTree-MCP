@@ -107,6 +107,8 @@ npm run build
 node dist/index.js login
 ```
 
+서버가 VM이나 클라우드처럼 브라우저로 열 수 없는 곳에 있으면 원격 로그인을 사용합니다. `login --remote-init`이 단독으로 동작하는 로그인 페이지(HTML 파일 하나, 네트워크 통신 없음)를 만들면, 휴대폰이나 PC에서 열어 입력하고 암호화된 코드만 붙여넣어 `login --remote-complete`(코드는 표준 입력)로 완료합니다. 비밀번호가 평문으로 전송되지 않으며 코드는 30분 후 만료됩니다.
+
 그다음 MCP 클라이언트에 서버를 추가합니다. 설정에 이메일이나 비밀번호는 필요 없습니다. macOS의 Claude Desktop 예시입니다(`~/Library/Application Support/Claude/claude_desktop_config.json`).
 
 ```json

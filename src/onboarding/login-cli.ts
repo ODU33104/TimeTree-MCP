@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { TimeTreeAuthManager } from '../client/auth.js';
 import { sessionPath, storeSession } from '../credentials/session-store.js';
 import { startBrowserLogin } from './browser-login.js';
+import { completeRemoteLogin, startRemoteLogin } from './remote-login.js';
 
 /**
  * One-time interactive sign-in: `node dist/index.js login`.
@@ -58,7 +59,33 @@ function tryOpenBrowser(url: string): void {
  * Default: browser sign-in (OAuth-loopback style). `--terminal` keeps the
  * hidden-input terminal prompt for headless machines.
  */
+async function readAllStdin(): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of stdin) chunks.push(chunk as Buffer);
+  return Buffer.concat(chunks).toString('utf8').trim();
+}
+
 export async function loginLocally(args: string[] = []): Promise<void> {
+  if (args.includes('--remote-init')) {
+    const pageIndex = args.indexOf('--page');
+    const pageFile = pageIndex >= 0 ? args[pageIndex + 1] : undefined;
+    const init = await startRemoteLogin({ pageFile });
+    stdout.write('Remote login page written:\n');
+    stdout.write(`  ${init.pageFile}\n`);
+    stdout.write('Send or host that single HTML file for the user (it makes no network calls),\n');
+    stdout.write('have them enter their TimeTree email and password there, and paste back\n');
+    stdout.write(`only the encrypted code it shows (expires ${init.expiresAt}).\n`);
+    stdout.write('Then run: node dist/index.js login --remote-complete  (code on stdin)\n');
+    return;
+  }
+  if (args.includes('--remote-complete')) {
+    const code = await readAllStdin();
+    if (!code) throw new Error('Paste the encrypted login code on stdin');
+    const savedTo = await completeRemoteLogin(code);
+    stdout.write(`Signed in. Session saved to ${savedTo} (mode 600).\n`);
+    stdout.write('The MCP server now starts without TIMETREE_EMAIL / TIMETREE_PASSWORD.\n');
+    return;
+  }
   if (!args.includes('--terminal')) {
     const handle = await startBrowserLogin();
     stdout.write('Open this URL in your browser and sign in to TimeTree:\n');

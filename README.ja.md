@@ -106,6 +106,8 @@ npm run build
 node dist/index.js login
 ```
 
+サーバーが VM やクラウドなど、ブラウザで開けない場所にある場合はリモートログインを使います。`login --remote-init` が単体で動くログイン画面（HTML ファイル、通信なし）を生成するので、それをスマホや PC で開いて入力すると暗号化されたコードが表示されます。そのコードだけを貼り返し、`login --remote-complete`（コードを標準入力へ）で完了します。パスワードが平文で送られることはなく、コードは30分で失効します。
+
 次に MCP クライアントへサーバーを追加します。設定にメールアドレスやパスワードは不要です。macOS の Claude Desktop の例です（`~/Library/Application Support/Claude/claude_desktop_config.json`）。
 
 ```json

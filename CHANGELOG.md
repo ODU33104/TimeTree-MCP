@@ -7,7 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The sign-in pages (browser loopback and remote) now show the TimeTree MCP logo in a responsive card layout with larger touch targets and dark-mode support. The remote page stays a single self-contained file with the same strict CSP and no network calls.
+
 ### Added
+- Remote sign-in for servers you cannot open a browser on (VMs, cloud agents): `login --remote-init` writes a self-contained login page (one HTML file, no network calls); the user enters credentials there, pastes back only an encrypted code (AES-256-GCM + RSA-OAEP, 30-minute expiry), and `login --remote-complete` decrypts it, signs in, saves only the session cookie, and burns the one-time key. The password never travels in plaintext.
 - Browser sign-in: `node dist/index.js login` opens a local sign-in page (OAuth-loopback style, like Google Calendar clients) and saves only the session cookie to `~/.config/timetree-mcp/session.json` (mode 600; override with `TIMETREE_SESSION_FILE`). The password is never stored, and the server then starts without `TIMETREE_EMAIL` / `TIMETREE_PASSWORD` in the MCP configuration. `login --terminal` keeps a hidden-input terminal prompt. When the saved session expires, tools report that `login` should be run again. Env-based sign-in is unchanged.
 
 ## [0.9.0] - 2026-11-06

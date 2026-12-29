@@ -106,6 +106,8 @@ Sign in once in your browser (like Google Calendar's OAuth flow). This saves onl
 node dist/index.js login
 ```
 
+When the server runs somewhere you cannot open a browser (a VM or cloud agent), use remote sign-in instead: `login --remote-init` writes a self-contained login page (one HTML file, no network calls). Open it on your phone or PC, enter your credentials there, and paste back only the encrypted code it shows; finish with `login --remote-complete` (code on stdin). The password never travels in plaintext, and the code expires after 30 minutes.
+
 Then add the server to your MCP client — no email or password in the configuration. Example for Claude Desktop on macOS (`~/Library/Application Support/Claude/claude_desktop_config.json`):
 
 ```json
