@@ -128,6 +128,8 @@ GUI 클라이언트가 `node`를 찾지 못하면 `command -v node`로 나온 �
 
 클라이언트별 설정(Claude Code, Codex, Cursor, Windsurf, VS Code, Antigravity 등): [docs/MCP_CLIENTS.md](docs/MCP_CLIENTS.md)
 
+Muse(Meta의 개인 에이전트)에 설치하는 경우 [docs/muse-setup.md](docs/muse-setup.md)를 끝까지 실행하세요. 커넥터 등록(`node scripts/setup-muse-connector.mjs`)까지 포함합니다. clone만으로는 커넥터가 등록되지 않아 정기 확인이 조용히 실패합니다. 다른 사람에게 소개할 때는 원격 로그인이 포함된 브랜치/릴리스 URL을 전달하세요.
+
 이 프로젝트는 npm에 배포하지 않습니다. GitHub 릴리스나 이 레포 clone으로 설치합니다. 서버가 TimeTree 비밀번호를 다루므로, 스크립트는 실행하기 전에 반드시 내용을 읽어 보세요.
 
 ## 업데이트

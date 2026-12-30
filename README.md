@@ -127,6 +127,8 @@ If a GUI client cannot find `node`, use the absolute path from `command -v node`
 
 Setup for each client (Claude Code, Codex, Cursor, Windsurf, VS Code, Antigravity, and more): [docs/MCP_CLIENTS.md](docs/MCP_CLIENTS.md)
 
+Installing into Muse (Meta's personal agent)? Follow [docs/muse-setup.md](docs/muse-setup.md) to the end, including the connector registration step (`node scripts/setup-muse-connector.mjs`). Cloning alone does not register the connector, and scheduled checks fail silently without it. When introducing this to someone else, share the URL of a branch or release that contains remote sign-in; a branch without it leaves phone users stuck at a login page they cannot open.
+
 This project is not published to npm. Install it from a GitHub release or a clone of this repository. Because the server handles your TimeTree password, read any script before you run it.
 
 ## Updating

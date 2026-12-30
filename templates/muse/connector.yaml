@@ -1,0 +1,6 @@
+id: "custom.timetree"
+title: "TimeTree"
+description: "Read the user's TimeTree calendars via their unofficial TimeTree-MCP with a saved session; read-only by default, writes only on explicit request."
+include_in_prompt: true
+require_auth: false
+aliases: ["timetree-mcp"]

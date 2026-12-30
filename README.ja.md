@@ -127,6 +127,8 @@ GUI クライアントが `node` を見つけられない場合は、`command -v
 
 クライアントごとの設定（Claude Code、Codex、Cursor、Windsurf、VS Code、Antigravity など）: [docs/MCP_CLIENTS.md](docs/MCP_CLIENTS.md)
 
+Muse（Meta のパーソナルエージェント）へ入れる場合は [docs/muse-setup.md](docs/muse-setup.md) を最後まで実行してください。コネクタ登録（`node scripts/setup-muse-connector.mjs`）まで含みます。clone しただけではコネクタは登録されず、定期確認が静かに失敗します。別の人に紹介するときは、リモートログインが入っているブランチ／リリースの URL を渡してください。入っていないブランチだと、スマホの人が開けないログイン画面で詰まります。
+
 このプロジェクトは npm で公開していません。GitHub リリースか、このリポジトリの clone からインストールします。サーバーは TimeTree のパスワードを扱うため、スクリプトは実行前に必ず内容を読んでください。
 
 ## 更新
